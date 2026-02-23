@@ -5,6 +5,9 @@
 __pycache__/
 *.pyc
 
+# macOS
+.DS_Store
+
 # SQLite database
 /data/*.db
 
