@@ -42,6 +42,44 @@ def parse_args() -> argparse.Namespace:
         default="001",
         help="Research identifier embedded in the user-agent and disclosures",
     )
+
+    # In parse_args(), add this:
+parser.add_argument(
+    "--global-scan",
+    action="store_true",
+    help="Perform an internet-wide horizontal scan using Masscan"
+)
+
+# In run(), update the logic:
+async def run(args: argparse.Namespace) -> None:
+    config = build_config(args)
+    db = Database(config.db_path)
+
+    # NEW: Global Scan Mode
+    if args.global_scan:
+        from scanner.mass_engine import run_global_scan
+        print("[!] Starting internet-wide scan for 0.0.0.0 bindings...")
+        
+        # Masscan handles discovery; we pass its results to our Engine for verification
+        raw_targets = await run_global_scan(port_range=args.ports or "1-65535")
+        
+        engine = ScannerEngine(config, db)
+        # We verify discovered targets to ensure they are actually AI Agents
+        results = await engine.scan(raw_targets)
+    
+    # Existing targeted scan mode
+    elif args.targets:
+        targets = load_targets(args.targets)
+        engine = ScannerEngine(config, db)
+        results = await engine.scan(targets)
+        # ... (rest of your existing print logic)
+
+    # Notification logic (Step 3 & 4)
+    if args.notify:
+        from notifier.runner import generate_notifications
+        # This will now use your refined contact.py (RDAP) and template.py logic
+        messages = await generate_notifications(db, contact_email=args.contact_email, research_id=args.research_id)
+        # ...
     return parser.parse_args()
 
 
